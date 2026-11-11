@@ -1,30 +1,10 @@
 {
-  "name": "@typecomposer/typecomposer",
+  "name": "typecomposer",
   "version": "0.1.63",
-  "description": "Build modern web interfaces without touching a single line of HTML",
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "sideEffects": [
-    "./dist/global/index.js",
-    "./dist/core/styles/**"
-  ],
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/TypeComposer/typecomposer.git"
+    "url": "https://github.com/zico15"
   },
-  "keywords": [
-    "typecomposer",
-    "web",
-    "ui",
-    "framework",
-    "front-end"
-  ],
   "scripts": {
     "build": "node scripts/build.js",
     "build-scss": "sass ./styles/style.scss ./dist/styles/main.css",
@@ -33,29 +13,41 @@
     "test": "vitest",
     "test:run": "vitest run --pool=threads"
   },
-  "exports": {
-    ".": {
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
-    },
-    "./*": {
-      "import": "./dist/*.js",
-      "require": "./dist/*.js"
-    }
-  },
+  "description": "A component library for getting people started with easy to re-use components for everyday projects.",
+  "main": "index.js",
+  "module": "index.js",
+  "types": "index.d.ts",
+  "type": "module",
+  "sideEffects": [
+    "./global/index.js",
+    "./core/styles/**"
+  ],
+  "files": [
+    "README.md",
+    "core",
+    "global",
+    "index.js",
+    "index.d.ts",
+    "index.js.map",
+    "typings/index.d.ts",
+    "assets",
+    "translation",
+    "styles",
+    "theme.css",
+    "LICENSE"
+  ],
+  "keywords": [
+    "typecomposer"
+  ],
+  "preferGlobal": true,
+  "author": "Ezequiel",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^24.3.3",
     "csstype": "^3.1.3",
-    "happy-dom": "^21.0.4",
-    "sass": "^1.93.3",
     "terser": "^5.44.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "type": "module"
+    "ts-morph": "^27.0.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5"
+  }
 }

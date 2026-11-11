@@ -1,5 +1,5 @@
 import { ref } from "../core/ref/RefObject";
-import { Router } from "../";
+import { Locale } from "../";
 
 export type theme = "light" | "dark" | string;
 
@@ -28,9 +28,8 @@ export class __App__ {
   private translateData: object;
   private component: IComponent | undefined = undefined;
   #platform: Platform | undefined = undefined;
-  private translateComputed: any = undefined;
   #theme: ref<theme> = ref(this.getThemePreferred());
-  #language: ref<string> = ref(this.getLanguagePreferred());
+  #locale: Locale = this.getLocalePreferred();
   #onbeforeunload: ((this: Window, ev: BeforeUnloadEvent) => any) | null = null;
   #themeListener = (e: MediaQueryListEvent) => {
     this.theme.value = e.matches ? "dark" : "light";
@@ -44,24 +43,24 @@ export class __App__ {
         "__app__",
         JSON.stringify({
           theme: theme,
-          language: this.#language.value,
+          locale: this.#locale.valueOf(),
         })
       );
     });
 
-    this.#language.subscribe((language) => {
-      if (this.#language.value != language) {
-        this.#language.value = language;
-        localStorage.setItem(
-          "__app__",
-          JSON.stringify({
-            theme: this.#theme.value,
-            language: language,
-          })
-        );
-        if (this.translateComputed === undefined) Router.reload();
-      }
-    });
+    // this.#language.subscribe((language) => {
+    //   if (this.#language.value != language) {
+    //     this.#language.value = language;
+    //     localStorage.setItem(
+    //       "__app__",
+    //       JSON.stringify({
+    //         theme: this.#theme.value,
+    //         language: language,
+    //       })
+    //     );
+    //     if (this.translateComputed === undefined) Router.reload();
+    //   }
+    // });
 
     // Auto theme detection
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", this.#themeListener);
@@ -81,18 +80,39 @@ export class __App__ {
     return data.theme || document.documentElement["data-theme"] || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   }
 
-  getLanguagePreferred(): string {
+  getLocalePreferred(): Locale {
     const store = localStorage.getItem("__app__");
     const data = store ? JSON.parse(store) : {};
-    return data.language || document.documentElement.lang || "en";
+    return data.locale || document.documentElement.lang || "en";
   }
 
   public get theme(): ref<theme> {
     return this.#theme;
   }
 
-  public get language(): ref<string> {
-    return this.#language;
+
+
+  public get locale(): Locale {
+    return this.#locale;
+  }
+
+
+  public get locales(): readonly Locale[] {
+    return (globalThis as any).TypeComposerTranslations?.Locales || ["en"];
+  }
+
+
+  public set locale(value: Locale) {
+    if (this.#locale === value) return;
+    this.#locale = value;
+    (globalThis as any).TypeComposerTranslations.changeLocale(value);
+    localStorage.setItem(
+      "__app__",
+      JSON.stringify({
+        theme: this.#theme.value,
+        locale: this.#locale.valueOf(),
+      })
+    );
   }
 
   public setPage(page: HTMLElement): IComponent {

@@ -28,11 +28,15 @@ export class Ref {
     return _ref?.deref() as ref<T>;
   }
 
-  private static getStatus(refKey: string) {
+  public static getStatus(refKey: string) {
     if (!Ref.refsStatus.has(refKey)) {
       Ref.refsStatus.set(refKey, ref("0"));
     }
     return Ref.refsStatus.get(refKey);
+  }
+
+  public static setStatus(refKey: string, status: string) {
+    Ref.getStatus(refKey)!.value = status;
   }
 
   public static set<T>(refKey: string, value: ref<any>) {

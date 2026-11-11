@@ -1,7 +1,7 @@
 import safariPolyfill from "./safari-polyfill";
 safariPolyfill();
 import { EventComponent, EventHandler } from "../core/event";
-import { ElementType, computed, InputElement, ref, RefBoolean, refBoolean, RefList, RefMap, RefNumber, RefSet, RefString, refString, StyleProperties, InjectedType, SvgElement } from "../";
+import { ElementType, computed, InputElement, ref, Ref, RefBoolean, refBoolean, RefList, RefMap, RefNumber, RefSet, RefString, refString, StyleProperties, InjectedType, SvgElement } from "../";
 
 function deepCopy<T>(obj: T, cache = new WeakMap()): T {
   if (typeof ref === "function" && obj instanceof ref) obj = (obj as unknown as ref).valueOf() as T;
@@ -1220,81 +1220,99 @@ export interface HTMLComponent {
   [key: string]: any;
 }
 
-// const Fetch: {
-// 	defaultHeaders?: HeadersInit | (() => HeadersInit);
-// 	defaultCredentials?: RequestCredentials;
-// 	//interceptors?: {
-// 	//	request?: (request: Request) => Request;
-// 	//	response?: (response: Response) => Response;
-// 	//};
-// 	invalidateCache: (key: string) => void;
-// } = {
-// 	defaultHeaders: undefined,
-// 	invalidateCache(key: string) {
-// 		if (key) {
-// 			localStorage.removeItem(key);
-// 		}
-// 	}
-// };
+type ExtendedRequestCache = RequestCache | "localstorage" | "session-storage" | "cookie";
 
-// (globalThis as any).Fetch = Fetch;
-// (window as any).Fetch = Fetch;
+const Fetch: {
+  defaultHeaders?: HeadersInit | (() => HeadersInit);
+  defaultCredentials?: RequestCredentials;
+  invalidateCache: (key: string) => void;
+} = {
+  defaultHeaders: undefined,
+  invalidateCache(key: string) {
+    if (!key) return;
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+    document.cookie = `${encodeURIComponent(key)}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
+  },
+};
 
-// const orinalFetch = window.fetch;
-// // @ts-ignore
-// window.fetch = async (input: RequestInfo | ref<string>, init?: RequestInit): Promise<Response> => {
-// 	const cache: { type: RequestCache | "localstorage" } = {
-// 		type: init?.cache || "default",
-// 	}
-// 	if (input instanceof ref) {
-// 		const _ref = input as ref<string>;
-// 		_ref.subscribe((endpoint) => {
-// 			endpoint && fetch(endpoint, init);
-// 		})
-// 		return null;
-// 	}
-// 	if (cache.type === "localstorage")
-// 		delete init.cache;
-// 	if (init?.params) {
-// 		const params = new URLSearchParams();
-// 		for (const key in init.params) {
-// 			params.append(key, init.params[key]);
-// 		}
-// 		if (input instanceof Request) {
-// 			input = new Request(input, { ...init, params });
-// 		} else if (typeof input === "string") {
-// 			input = new Request(`${input}${params.size ? '?' : ''}${params.toString()}`, init);
-// 		}
-// 	}
+(globalThis as any).Fetch = Fetch;
 
-// 	const headers = Fetch?.defaultHeaders ? typeof Fetch.defaultHeaders === "function" ? Fetch?.defaultHeaders() : Fetch.defaultHeaders : {};
-// 	const response = await orinalFetch(input, { headers: headers, credentials: Fetch?.defaultCredentials, ...(init || {}) });
+const originalFetch = globalThis.fetch.bind(globalThis);
 
-// 	const { refKey } = init || {};
-// 	if (refKey && response.ok) {
-// 		const clone = response.clone();
-// 		const contentType = response.headers.get('content-type');
-// 		let data = "";
-// 		if (contentType && contentType.includes('application/json')) {
-// 			data = await clone.json();
-// 		} else {
-// 			data = await clone.text();
-// 		}
-// 		data = init.transform ? init.transform(data) : data;
-// 		if (cache.type === "localstorage") {
-// 			localStorage.setItem(input.toString(), data);
-// 		}
-// 		const _ref: ref = Ref.get(refKey);
-// 		if (!_ref) {
-// 			ref(data, refKey);
-// 		} else {
-// 			_ref.value = data;
-// 		}
-// 		// @ts-ignore
-// 		Ref.getStatus(refKey).value = clone.status.toString();
-// 	}
-// 	return response;
-// };
+function getRequestCacheKey(input: RequestInfo | URL, init?: RequestInit): string {
+  const request = input instanceof Request ? input : new Request(input, init);
+  return request.url;
+}
+
+function getStorage(type: ExtendedRequestCache): Storage | undefined {
+  if (type === "localstorage") return localStorage;
+  if (type === "session-storage") return sessionStorage;
+  return undefined;
+}
+
+function readCookie(key: string): string | undefined {
+  const encodedKey = encodeURIComponent(key);
+  const entry = document.cookie.split("; ").find((cookie) => cookie.startsWith(`${encodedKey}=`));
+  return entry ? decodeURIComponent(entry.slice(encodedKey.length + 1)) : undefined;
+}
+
+function writeCookie(key: string, value: string): void {
+  document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(value)}; path=/`;
+}
+
+globalThis.fetch = async (input: RequestInfo | URL | ref<string>, init: RequestInit = {}): Promise<Response> => {
+  const requestInput = (input instanceof ref ? String(input.valueOf()) : input) as RequestInfo | URL;
+  const cacheType = (init.cache || "default") as ExtendedRequestCache;
+  const requestInit = { ...init };
+  delete requestInit.params;
+  delete requestInit.refKey;
+  delete requestInit.transform;
+  if (cacheType === "localstorage" || cacheType === "session-storage" || cacheType === "cookie") {
+    requestInit.cache = "no-store";
+  }
+
+  let requestUrl = getRequestCacheKey(requestInput, requestInit);
+  if (init.params) {
+    const url = new URL(requestUrl, globalThis.location?.href);
+    for (const [key, value] of Object.entries(init.params)) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    }
+    requestUrl = url.toString();
+  }
+
+  const headers = Fetch.defaultHeaders
+    ? typeof Fetch.defaultHeaders === "function"
+      ? Fetch.defaultHeaders()
+      : Fetch.defaultHeaders
+    : undefined;
+  const response = await originalFetch(requestUrl, {
+    ...requestInit,
+    headers: { ...headers, ...requestInit.headers },
+    credentials: requestInit.credentials || Fetch.defaultCredentials,
+  });
+
+  const { refKey, transform } = init;
+  if (refKey && response.ok) {
+    const clone = response.clone();
+    const contentType = clone.headers.get("content-type") || "";
+    const rawData = contentType.includes("application/json") ? await clone.json() : await clone.text();
+    const data = transform ? await transform(rawData) : rawData;
+    const storage = getStorage(cacheType);
+    if (storage) storage.setItem(requestUrl, JSON.stringify(data));
+    else if (cacheType === "cookie") writeCookie(requestUrl, JSON.stringify(data));
+
+    const currentRef = Ref.get<any>(refKey);
+    if (currentRef && typeof currentRef === "object" && "update" in currentRef && typeof currentRef.update === "function") {
+      currentRef.update(data);
+    } else {
+      Ref.set(refKey, ref(data));
+    }
+    Ref.setStatus(refKey, response.status.toString());
+  }
+
+  return response;
+};
 
 String.prototype.toNumber = function (): number {
   // @ts-ignore
@@ -1316,5 +1334,6 @@ export * from "../core/ref";
 
 export type App = __App__;
 export const App = new __App__();
+
 
 export { };

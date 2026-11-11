@@ -362,6 +362,7 @@ declare global {
   const Fetch: {
     defaultHeaders?: HeadersInit | (() => HeadersInit);
     defaultCredentials?: RequestCredentials;
+    invalidateCache(key: string): void;
   };
 
   type Fetch = typeof Fetch;
