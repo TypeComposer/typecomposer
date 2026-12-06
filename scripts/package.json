@@ -21,9 +21,9 @@
     "index.js",
     "index.d.ts",
     "index.js.map",
-    "typings/index.d.ts",
+    "typings",
     "assets",
-    "translation",
+    "translations",
     "LICENSE"
   ],
   "keywords": [

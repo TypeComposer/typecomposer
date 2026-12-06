@@ -1,5 +1,4 @@
 
-import { AnyARecord } from "dns";
 import { computed, refNumber, RefString, refString } from "..";
 
 export type Locale = "en";
@@ -87,7 +86,7 @@ type LazyModule<T> = () => Promise<any>;
 
 
 
-function registerTranslation(locale: Locale, loader: LazyModule<AnyARecord>): void {
+function registerTranslation(locale: Locale, loader: LazyModule<any>): void {
     translationModules[locale] = loader;
 }
 

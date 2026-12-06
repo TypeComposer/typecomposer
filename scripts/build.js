@@ -15,7 +15,7 @@ const packageJson = {
   types: "index.d.ts",
   type: "module",
   sideEffects: ["./global/index.js", "./core/styles/**"],
-  files: ["README.md", "core", "global", "index.js", "index.d.ts", "index.js.map", "typings/index.d.ts", "assets", "translation", 'styles', 'theme.css', "LICENSE"],
+  files: ["README.md", "core", "global", "index.js", "index.d.ts", "index.js.map", "typings", "assets", "translations", "styles", "theme.css", "LICENSE"],
   keywords: ["typecomposer"],
   preferGlobal: true,
   author: "Ezequiel",
@@ -47,7 +47,7 @@ function writePackageJson() {
 }
 
 function copyFolders() {
-  const foldersToCopy = ["translation", "typings"];
+  const foldersToCopy = ["typings"];
   const distPath = path.resolve(__dirname, "../dist");
 
   foldersToCopy.forEach((folder) => {
@@ -141,6 +141,14 @@ function copyDebugPorject() {
 function build() {
   // executar o tsc -p tsconfig.json
   execSync("tsc -p tsconfig.json", { stdio: "inherit" });
+  const declarationPath = path.resolve(__dirname, "../dist/index.d.ts");
+  const declaration = fs.readFileSync(declarationPath, "utf-8");
+  if (!declaration.startsWith('/// <reference path="./typings/public.d.ts" />')) {
+    fs.writeFileSync(
+      declarationPath,
+      `/// <reference path="./typings/public.d.ts" />\n${declaration}`,
+    );
+  }
   execSync("npm run build-scss", { stdio: "inherit" });
 
   // executar o comando de minificação

@@ -222,6 +222,10 @@ export class RefList<T = any> extends Array<T> implements ref<T[]> {
     return super.length;
   }
 
+  public isEmpty(): boolean {
+    return this.length === 0;
+  }
+
   /**
    * Synchronizes the children of an HTML element with a list of HTMLElements.
    *

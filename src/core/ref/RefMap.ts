@@ -127,6 +127,10 @@ export class RefMap<K, V> extends Map<K, V> implements ref<Map<K, V>> {
     return result;
   }
 
+  public isEmpty(): boolean {
+    return this.size === 0;
+  }
+
   /**
    * Clears all entries from the map and notifies subscribers.
    */

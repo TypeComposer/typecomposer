@@ -18,6 +18,7 @@ Object.defineProperty(refSet, Symbol.hasInstance, {
   },
 });
 
+
 /**
  * A type alias representing either a native Set or a reactive RefSet.
  */
@@ -121,6 +122,10 @@ export class RefSet<U> extends Set<U> implements ref<Set<U>> {
     const result = super.delete(value);
     this.container.emitAll("delete", this, oldValue);
     return result;
+  }
+
+  isEmpty(): boolean {
+    return this.size === 0;
   }
 
   /**

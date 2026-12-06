@@ -1,5 +1,4 @@
 import type * as CSS from "csstype";
-import { refString } from "src";
 
 type ref<T = any> = {
   value: refObject<T>;
@@ -15,6 +14,8 @@ type ref<T = any> = {
   toString(): string;
   toJSON(): DynamicJSON<T>;
 };
+
+type refString = string | ref<string>;
 
 interface BaseRef<T> {
   value: T;

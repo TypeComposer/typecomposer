@@ -9,7 +9,6 @@ class ComputedSet extends Set<refType> {
   put(item: refType) {
     if (item && item instanceof ref) {
       this.add(item);
-      return item.value;
     }
     return item;
   }
