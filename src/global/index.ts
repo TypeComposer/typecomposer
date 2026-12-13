@@ -44,6 +44,7 @@ function deepCopy<T>(obj: T, cache = new WeakMap()): T {
 
 const styleRef = Symbol("styleRef");
 const parentComponentSymbol = Symbol("parentComponent");
+const createdNodes = new WeakSet<Node>();
 const variantAll = Symbol("variantAll");
 const variants = new Map<ComponentType, Map<string, (element?: IComponent) => void>>();
 const mergeVariants = new Map<ComponentType, Map<string | typeof variantAll, ComponentType>>();
@@ -311,13 +312,7 @@ const TypeComposer = {
     return `${prefix ? prefix + "-" : ""}${controllerUniqueId.counter++}${code}`;
   },
   initComponent: function (element: Node, parent: Node) {
-    if (element instanceof Node && !element[parentComponentSymbol]) {
-      // @ts-ignore
-      element[parentComponentSymbol] = parent;
-      // @ts-ignore
-      element.onCreate?.();
-      element.childNodes.forEach((node) => TypeComposer.initComponent(node, element));
-    }
+    if (element instanceof Node) initializeNode(element, parent);
   },
   Fragment: "fragment",
   parentComponentSymbol: parentComponentSymbol,
@@ -986,14 +981,18 @@ function replaceElements(parentNode: HTMLElement, start: Comment, end: Comment, 
 }
 
 
-function onCreateConnected(node: any, parentElement: Node, isConnected: boolean = parentElement.isConnected) {
-  if (node && parentElement && isConnected && node instanceof Node && !node[parentComponentSymbol]) {
-    // @ts-ignore
-    node[parentComponentSymbol] = parentElement;
-    // @ts-ignore
-    node.onCreate?.();
-    node.childNodes.forEach((childNode: Node) => onCreateConnected(childNode, node, isConnected));
+function initializeNode(node: Node, parent: Node) {
+  const lifecycleNode = node as Node & { [parentComponentSymbol]?: Node; onCreate?: () => void };
+  if (!createdNodes.has(node)) {
+    createdNodes.add(node);
+    lifecycleNode[parentComponentSymbol] ||= parent;
+    lifecycleNode.onCreate?.();
   }
+  node.childNodes.forEach((childNode) => initializeNode(childNode, node));
+}
+
+function onCreateConnected(node: unknown, parentElement: Node | null) {
+  if (parentElement?.isConnected && node instanceof Node) initializeNode(node, parentElement);
 }
 
 const originalAppend = Element.prototype.append;

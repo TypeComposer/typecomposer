@@ -1,8 +1,93 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from './utils';
-import { DivElement, SpanElement, ButtonElement, ref } from '../src';
+import { Component, DivElement, SpanElement, ButtonElement, ref } from '../src';
 
 import { refList, RefList } from '../src/core/ref/RefList';
+
+describe('Component creation lifecycle', () => {
+  it('creates nested template components once while preserving their template parent', () => {
+    const calls: string[] = [];
+    const composer = (globalThis as typeof globalThis & {
+      TypeComposer: {
+        createElement(tag: string | CustomElementConstructor, props: object, ...children: Node[]): Node;
+        injectTemplate(element: HTMLElement): void;
+        parentComponentSymbol: symbol;
+      };
+    }).TypeComposer;
+
+    class TemplateChild extends HTMLElement {
+      onCreate() {
+        calls.push('child');
+        composer.injectTemplate(this);
+      }
+
+      template() {
+        return composer.createElement('button', { [composer.parentComponentSymbol]: this });
+      }
+    }
+
+    class TemplateParent extends Component {
+      onCreate() {
+        calls.push('parent');
+        composer.injectTemplate(this);
+      }
+
+      template() {
+        return composer.createElement('div', { [composer.parentComponentSymbol]: this },
+          composer.createElement('fragment', {}, composer.createElement(TemplateChild, {})));
+      }
+    }
+
+    customElements.define('lifecycle-template-child', TemplateChild);
+    customElements.define('lifecycle-template-parent', TemplateParent);
+    const parent = new TemplateParent();
+    expect(calls).toEqual([]);
+    render(parent);
+
+    const wrapper = parent.querySelector('div')!;
+    const child = parent.querySelector('lifecycle-template-child')!;
+    expect(calls).toEqual(['parent', 'child']);
+    expect(child.querySelector('button')).not.toBeNull();
+    expect(Reflect.get(wrapper, composer.parentComponentSymbol)).toBe(parent);
+
+    parent.remove();
+    document.body.appendChild(parent);
+    expect(calls).toEqual(['parent', 'child']);
+  });
+
+  it('initializes a newly added child inside a detached, previously initialized subtree', () => {
+    const onCreate = vi.fn();
+    const parent = render(new DivElement());
+    parent.remove();
+    const wrapper = document.createElement('div');
+    const child = document.createElement('span');
+    child.onCreate = onCreate;
+    wrapper.appendChild(child);
+    parent.appendChild(wrapper);
+    expect(onCreate).not.toHaveBeenCalled();
+
+    document.body.appendChild(parent);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('initializes children of a template fragment with an existing parent', () => {
+    const composer = (globalThis as typeof globalThis & {
+      TypeComposer: {
+        createElement(tag: string, props: object, ...children: Node[]): Node;
+        parentComponentSymbol: symbol;
+      };
+    }).TypeComposer;
+    const parent = render(new DivElement());
+    const onCreate = vi.fn();
+    const child = document.createElement('span');
+    child.onCreate = onCreate;
+    const fragment = composer.createElement('fragment', { [composer.parentComponentSymbol]: parent }, child);
+
+    parent.appendChild(fragment);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(parent.contains(child)).toBe(true);
+  });
+});
 
 // ─── DOM cleanup ─────────────────────────────────────────────────────────────
 
